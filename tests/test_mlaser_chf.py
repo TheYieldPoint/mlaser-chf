@@ -236,6 +236,15 @@ class TestMlaserChf(unittest.TestCase):
         self.assertIn("test<\\/script>.chf", html_src)
         self.assertIn("<canvas id=\"simCanvas\">", html_src)
 
+    def test_split_interval_boundary_toggle_flip(self) -> None:
+        from mlaser_chf.simulator import _split_interval_by_pwms
+
+        # Toggle lands <= 1e-6 mm past c0 (e.g., due to float rounding at segment boundary)
+        pwms = [0.25, 0.50000001, 0.75]
+        res = _split_interval_by_pwms(50.0, 75.0, 100.0, pwms, start_on=False)
+        self.assertEqual(len(res), 1)
+        self.assertFalse(res[0][2])
+
 
 if __name__ == "__main__":
     unittest.main()

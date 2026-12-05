@@ -95,7 +95,10 @@ def _split_interval_by_pwms(
     idx = k_start
     while idx < len(pwms) and pwms[idx] < f1:
         c_split = pwms[idx] * norm_len
-        if c_split - cuts[-1] > 1e-6 and c1 - c_split > 1e-6:
+        if c_split - cuts[-1] <= 1e-4:
+            cur_on = not cur_on
+            states[-1] = cur_on
+        elif c1 - c_split > 1e-4:
             cuts.append(c_split)
             cur_on = not cur_on
             states.append(cur_on)

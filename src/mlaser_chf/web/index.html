@@ -763,7 +763,10 @@
     const states = [curOn];
     while (idx < pwms.length && pwms[idx] < f1) {
       const cs = pwms[idx] * normLen;
-      if (cs - cuts[cuts.length - 1] > 1e-6 && c1 - cs > 1e-6) {
+      if (cs - cuts[cuts.length - 1] <= 1e-4) {
+        curOn = !curOn;
+        states[states.length - 1] = curOn;
+      } else if (c1 - cs > 1e-4) {
         cuts.push(cs);
         curOn = !curOn;
         states.push(curOn);
