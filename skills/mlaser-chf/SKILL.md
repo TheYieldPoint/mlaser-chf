@@ -28,6 +28,9 @@ Use the `mlaser-chf` Python package/CLI (and [`../../SPEC.md`](../../SPEC.md)) w
 # Inspect summary (version, graph types, layers, PWM toggle count, bounding box)
 mlaser-chf inspect job.chf
 
+# Simulate hardware beam firing (SAFE vs DANGER overscan burn verdict + standalone HTML)
+mlaser-chf simulate job.chf --controller sp1_v9 -o job_sim.html
+
 # Validate geometry, B-spline lengths, lead-in/out, and 2*M PWM ON/OFF parity
 mlaser-chf validate job.chf
 

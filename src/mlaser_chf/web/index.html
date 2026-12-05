@@ -1,0 +1,1569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark light">
+<title>mLaser CHF Fiber Laser Simulator (scFlie v7-v9)</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0b0e12;
+    --panel: #12171f;
+    --panel-alt: #181f2a;
+    --border: #263142;
+    --text: #e6edf7;
+    --muted: #8b9bb4;
+    --accent: #38bdf8;
+    --safe: #22c55e;
+    --safe-bg: rgba(34, 197, 94, 0.14);
+    --warn: #f59e0b;
+    --warn-bg: rgba(245, 158, 11, 0.14);
+    --danger: #ef4444;
+    --danger-bg: rgba(239, 68, 68, 0.16);
+    --cyan: #5ce1ff;
+    --green: #22eb43;
+    --rapid: #64748b;
+    --overscan: #556070;
+    accent-color: var(--accent);
+    scrollbar-color: #3a4a62 #10151d;
+  }
+
+  @supports not (scrollbar-color: auto) {
+    *::-webkit-scrollbar { width: 10px; height: 10px; }
+    *::-webkit-scrollbar-thumb { background: #3a4a62; border-radius: 5px; }
+    *::-webkit-scrollbar-track { background: #10151d; }
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 13px;
+    overflow: hidden;
+  }
+
+  .app {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    grid-template-columns: 1fr 340px;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  header {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 14px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 600;
+    font-size: 14px;
+  }
+
+  .brand .badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.16);
+    color: var(--accent);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+  }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  button, select, input[type="number"] {
+    background: var(--panel-alt);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-family: inherit;
+  }
+
+  button {
+    cursor: pointer;
+    font-weight: 500;
+    transition: border-color 0.12s, background 0.12s;
+  }
+
+  button:hover { border-color: var(--accent); }
+  button.primary {
+    background: #0ea5e9;
+    border-color: #38bdf8;
+    color: #031522;
+    font-weight: 700;
+  }
+  button.primary:hover { background: #38bdf8; }
+  button:focus-visible, select:focus-visible, input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  .file-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #0ea5e9;
+    color: #031522;
+    font-weight: 700;
+    padding: 5px 11px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 12px;
+  }
+  .file-label:hover { background: #38bdf8; }
+  .file-label input { display: none; }
+
+  .viewport-wrap {
+    position: relative;
+    background: #080b0e;
+    overflow: hidden;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  canvas#simCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: grab;
+  }
+  canvas#simCanvas:active { cursor: grabbing; }
+
+  .overlay-hud {
+    position: absolute;
+    left: 12px;
+    top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    pointer-events: none;
+  }
+
+  .hud-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    background: rgba(18, 23, 31, 0.88);
+    border: 1px solid var(--border);
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-size: 11.5px;
+    backdrop-filter: blur(4px);
+  }
+
+  .led {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--muted);
+    display: inline-block;
+  }
+  .led.on-engrave { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+  .led.on-cut { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .led.danger { background: var(--danger); box-shadow: 0 0 10px var(--danger); }
+  .led.off { background: #64748b; }
+
+  .drop-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(14, 165, 233, 0.14);
+    border: 2px dashed var(--accent);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--accent);
+    pointer-events: none;
+  }
+  .drop-overlay.active { display: flex; }
+
+  .hint-bar {
+    position: absolute;
+    left: 12px;
+    bottom: 10px;
+    font-size: 11px;
+    color: var(--muted);
+    background: rgba(11, 14, 18, 0.78);
+    padding: 3px 8px;
+    border-radius: 4px;
+    pointer-events: none;
+  }
+
+  aside.sidebar {
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .verdict-box {
+    border-radius: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+  }
+  .verdict-box.safe {
+    background: var(--safe-bg);
+    border-color: rgba(34, 197, 94, 0.45);
+  }
+  .verdict-box.danger {
+    background: var(--danger-bg);
+    border-color: rgba(239, 68, 68, 0.65);
+  }
+  .verdict-title {
+    font-weight: 800;
+    font-size: 13.5px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+  }
+  .verdict-box.safe .verdict-title { color: #4ade80; }
+  .verdict-box.danger .verdict-title { color: #f87171; }
+  .verdict-msg { font-size: 12px; line-height: 1.4; color: var(--text); }
+
+  .card {
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .card h3 {
+    margin: 0 0 8px 0;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+
+  .kv-grid {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 5px 10px;
+    font-size: 12px;
+  }
+  .kv-grid .k { color: var(--muted); }
+  .kv-grid .v {
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    text-align: right;
+  }
+  .v.danger-txt { color: #f87171; font-weight: 700; }
+  .v.safe-txt { color: #4ade80; font-weight: 700; }
+
+  .chk-list { display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+  .chk-list label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+
+  .param-grid {
+    display: grid;
+    grid-template-columns: 1fr 78px;
+    gap: 6px 8px;
+    align-items: center;
+    font-size: 12px;
+  }
+  .param-grid input { width: 100%; text-align: right; padding: 3px 6px; }
+
+  .alert-list {
+    margin: 6px 0 0 0;
+    padding-left: 16px;
+    font-size: 11.5px;
+    line-height: 1.4;
+  }
+  .alert-list li.err { color: #fca5a5; }
+  .alert-list li.warn { color: #fcd34d; }
+
+  footer.playback {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+  }
+
+  .scrubber { flex: 1; cursor: pointer; }
+  .time-readout {
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-size: 12px;
+    min-width: 148px;
+    text-align: right;
+  }
+
+  .legend {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .swatch {
+    display: inline-block;
+    width: 12px;
+    height: 3px;
+    vertical-align: middle;
+    margin-right: 4px;
+  }
+
+  @media (max-width: 920px) {
+    .app {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto 1fr 230px auto;
+    }
+    aside.sidebar { border-left: none; border-top: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <span>mLaser CHF Fiber Simulator</span>
+      <span class="badge" id="fileMetaBadge">Ready</span>
+    </div>
+    <div class="toolbar">
+      <label class="file-label">
+        Open .chf
+        <input type="file" id="fileInput" accept=".chf,.txt">
+      </label>
+      <button type="button" id="demoValidBtn" title="Load a valid scFlie v9 engraving+cut job">Demo: Valid v9</button>
+      <button type="button" id="demoBugBtn" title="Reproduce the inverted PWM bug when v7 toggles run on SP1">Demo: Inverted Bug</button>
+      <label style="display:flex;align-items:center;gap:5px;font-size:12px;">
+        Controller:
+        <select id="controllerSelect">
+          <option value="sp1_v9" selected>mLaser SP1 (v9 PWM-0 lead-in)</option>
+          <option value="beta_v7">Legacy Beta (v7 ON-first)</option>
+        </select>
+      </label>
+      <button type="button" id="fitBtn">Fit View (F)</button>
+      <a href="https://github.com/TheYieldPoint/mlaser-chf" target="_blank" rel="noopener" style="color:var(--muted);text-decoration:none;font-size:12px;padding:0 4px;">GitHub Spec</a>
+    </div>
+  </header>
+
+  <main class="viewport-wrap" id="viewportWrap">
+    <canvas id="simCanvas"></canvas>
+    <div class="overlay-hud">
+      <div class="hud-pill">
+        <span class="led off" id="beamLed"></span>
+        <span id="beamStateTxt">IDLE</span>
+        <span style="color:var(--muted)">|</span>
+        <span id="coordTxt">X 0.00  Y 0.00 mm</span>
+      </div>
+      <div class="hud-pill" id="graphHud">Graph 0 / 0 | Layer -</div>
+    </div>
+    <div class="hint-bar">Scroll: Zoom | Drag: Pan | Space: Play/Pause | R: Restart | F: Fit | Drop any .chf file here</div>
+    <div class="drop-overlay" id="dropOverlay">Drop .chf file to simulate hardware execution</div>
+  </main>
+
+  <aside class="sidebar">
+    <div class="verdict-box safe" id="verdictBox">
+      <div class="verdict-title">
+        <span id="verdictTitle">SAFE TO RUN</span>
+        <span id="verdictVersion">v9</span>
+      </div>
+      <div class="verdict-msg" id="verdictMsg">All scan strokes verified.</div>
+      <ul class="alert-list" id="alertList"></ul>
+    </div>
+
+    <div class="card">
+      <h3>Hardware Execution Telemetry</h3>
+      <div class="kv-grid">
+        <span class="k">Total Est. Time</span><span class="v" id="statTime">0.0 s</span>
+        <span class="k">Beam-ON Travel</span><span class="v safe-txt" id="statBeamOn">0.0 mm</span>
+        <span class="k">PWM-OFF Overscan</span><span class="v" id="statScanOff">0.0 mm</span>
+        <span class="k">Danger Overscan Burn</span><span class="v" id="statDanger">0.0 mm</span>
+        <span class="k">Turnaround Burns</span><span class="v" id="statTurnBurns">0</span>
+        <span class="k">Cut Pierces</span><span class="v" id="statPierces">0</span>
+        <span class="k">Rapid Travel</span><span class="v" id="statRapid">0.0 mm</span>
+        <span class="k">Part Bounds (ON)</span><span class="v" id="statPartBbox">-</span>
+        <span class="k">Head Bounds (All)</span><span class="v" id="statTravelBbox">-</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Viewport Layers</h3>
+      <div class="chk-list">
+        <label><input type="checkbox" id="chkOverscan" checked> Show gray PWM-OFF overscan &amp; splines</label>
+        <label><input type="checkbox" id="chkRapids" checked> Show dashed rapid travel moves</label>
+        <label><input type="checkbox" id="chkRefGroup"> Show CAD Group elem target overlay</label>
+        <label><input type="checkbox" id="chkFullStatic"> Dim preview of unexecuted future path</label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Process Speeds (Cycle Time Est.)</h3>
+      <div class="param-grid">
+        <label for="inpScanSpeed">Engrave Scan (mm/s)</label>
+        <input type="number" id="inpScanSpeed" value="400" min="10" max="5000" step="10">
+        <label for="inpCutSpeed">Cut Speed (mm/s)</label>
+        <input type="number" id="inpCutSpeed" value="40" min="1" max="1000" step="5">
+        <label for="inpRapidSpeed">Rapid Speed (mm/s)</label>
+        <input type="number" id="inpRapidSpeed" value="500" min="50" max="2000" step="25">
+        <label for="inpPierceMs">Pierce Delay (ms)</label>
+        <input type="number" id="inpPierceMs" value="200" min="0" max="5000" step="50">
+      </div>
+    </div>
+  </aside>
+
+  <footer class="playback">
+    <button type="button" class="primary" id="playBtn">Play</button>
+    <button type="button" id="restartBtn">Restart</button>
+    <select id="speedSelect" aria-label="Playback Speed">
+      <option value="1">1x Real</option>
+      <option value="5">5x</option>
+      <option value="20" selected>20x</option>
+      <option value="80">80x</option>
+      <option value="99999">Instant (100%)</option>
+    </select>
+    <input type="range" class="scrubber" id="scrubber" min="0" max="1000" value="1000" aria-label="Simulation Progress">
+    <div class="time-readout" id="timeReadout">0.00s / 0.00s</div>
+    <div class="legend">
+      <span><i class="swatch" style="background:var(--cyan)"></i>Engrave ON</span>
+      <span><i class="swatch" style="background:var(--green)"></i>Cut ON</span>
+      <span><i class="swatch" style="background:var(--overscan)"></i>PWM-0 OFF</span>
+      <span><i class="swatch" style="background:var(--danger);height:4px;"></i>Danger Burn</span>
+    </div>
+  </footer>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const BSPLINE_KNOTS = [0, 0, 0, 0, 0.05, 0.95, 1, 1, 1, 1];
+
+  function bsplineEval(ctrl, knots, t, deg = 3) {
+    const n = ctrl.length - 1;
+    if (n < deg) return t >= 0.5 ? ctrl[ctrl.length - 1] : ctrl[0];
+    const tMin = knots[0], tMax = knots[knots.length - 1];
+    if (t <= tMin) return ctrl[0];
+    if (t >= tMax) return ctrl[ctrl.length - 1];
+    let k = deg;
+    while (k < n && !(knots[k] <= t && t < knots[k + 1])) k++;
+    const d = [];
+    for (let j = 0; j <= deg; j++) d.push([ctrl[j + k - deg][0], ctrl[j + k - deg][1]]);
+    for (let r = 1; r <= deg; r++) {
+      for (let j = deg; j >= r; j--) {
+        const denom = knots[j + 1 + k - r] - knots[j + k - deg];
+        const a = Math.abs(denom) < 1e-12 ? 0 : (t - knots[j + k - deg]) / denom;
+        d[j][0] = (1 - a) * d[j - 1][0] + a * d[j][0];
+        d[j][1] = (1 - a) * d[j - 1][1] + a * d[j][1];
+      }
+    }
+    return d[deg];
+  }
+
+  function bsplineSample(ctrl, knots, steps = 14) {
+    if (!ctrl || !ctrl.length) return [];
+    const t0 = knots && knots.length ? knots[0] : 0;
+    const t1 = knots && knots.length ? knots[knots.length - 1] : 1;
+    const out = [];
+    for (let i = 0; i <= steps; i++) out.push(bsplineEval(ctrl, knots, t0 + (t1 - t0) * (i / steps)));
+    return out;
+  }
+
+  function polyLength(pts) {
+    let s = 0;
+    for (let i = 0; i < pts.length - 1; i++) s += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+    return s;
+  }
+
+  function bulgeArcPoints(p0, p1, bulge, steps = 14) {
+    if (Math.abs(bulge) < 1e-9) return [p0, p1];
+    const dx = p1[0] - p0[0], dy = p1[1] - p0[1];
+    const chord = Math.hypot(dx, dy);
+    if (chord < 1e-12) return [p0, p1];
+    const theta = 4 * Math.atan(bulge);
+    const radius = chord / (2 * Math.sin(Math.abs(theta) * 0.5));
+    const cotHalf = (1 - bulge * bulge) / (2 * bulge);
+    const cx = 0.5 * (p0[0] + p1[0]) - 0.5 * dy * cotHalf;
+    const cy = 0.5 * (p0[1] + p1[1]) + 0.5 * dx * cotHalf;
+    const a0 = Math.atan2(p0[1] - cy, p0[0] - cx);
+    const pts = [];
+    for (let i = 0; i <= steps; i++) {
+      const a = a0 + theta * (i / steps);
+      pts.push([cx + radius * Math.cos(a), cy + radius * Math.sin(a)]);
+    }
+    pts[0] = p0;
+    pts[pts.length - 1] = p1;
+    return pts;
+  }
+
+  function glyphToPoints(gly) {
+    switch (gly.type) {
+      case 1: return [gly.pt];
+      case 2: return [gly.p0, gly.p1];
+      case 3: {
+        let sweep = gly.endAngle - gly.startAngle;
+        if (Math.abs(sweep) < 1e-12) sweep = 2 * Math.PI;
+        const pts = [];
+        for (let i = 0; i <= 24; i++) {
+          const a = gly.startAngle + sweep * (i / 24);
+          pts.push([gly.center[0] + gly.radius * Math.cos(a), gly.center[1] + gly.radius * Math.sin(a)]);
+        }
+        return pts;
+      }
+      case 4: {
+        const pts = [];
+        for (let i = 0; i <= 36; i++) {
+          const a = 2 * Math.PI * (i / 36);
+          pts.push([gly.center[0] + gly.radius * Math.cos(a), gly.center[1] + gly.radius * Math.sin(a)]);
+        }
+        return pts;
+      }
+      case 5: {
+        const a = Math.hypot(gly.majorEp[0] - gly.center[0], gly.majorEp[1] - gly.center[1]);
+        const b = a * gly.minorRatio;
+        const rot = Math.atan2(gly.majorEp[1] - gly.center[1], gly.majorEp[0] - gly.center[0]);
+        let sweep = gly.endAngle - gly.startAngle;
+        if (Math.abs(sweep) < 1e-12) sweep = 2 * Math.PI;
+        const pts = [];
+        for (let i = 0; i <= 36; i++) {
+          const t = gly.startAngle + sweep * (i / 36);
+          const lx = a * Math.cos(t), ly = b * Math.sin(t);
+          pts.push([
+            gly.center[0] + lx * Math.cos(rot) - ly * Math.sin(rot),
+            gly.center[1] + lx * Math.sin(rot) + ly * Math.cos(rot),
+          ]);
+        }
+        return pts;
+      }
+      case 6: {
+        const n = gly.verts.length;
+        if (!n) return [];
+        const pts = [];
+        const segs = gly.closed ? n : Math.max(0, n - 1);
+        for (let i = 0; i < segs; i++) {
+          const v0 = gly.verts[i], v1 = gly.verts[(i + 1) % n];
+          const arc = bulgeArcPoints(v0.pt, v1.pt, v0.bulge, 14);
+          for (let j = (pts.length ? 1 : 0); j < arc.length; j++) pts.push(arc[j]);
+        }
+        return pts;
+      }
+      case 7: return bsplineSample(gly.ctrl, gly.knots, 14);
+      default: return [];
+    }
+  }
+
+  function parseChfText(text) {
+    const lines = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
+    let pos = 0;
+    const nextStr = () => {
+      if (pos >= lines.length) throw new Error(`Unexpected EOF at line ${pos + 1}`);
+      return lines[pos++];
+    };
+    const peek = () => (pos < lines.length ? lines[pos] : "");
+    const nextInt = () => parseInt(nextStr().trim(), 10);
+    const nextFloat = () => parseFloat(nextStr().trim());
+    const nextPt = () => {
+      const p = nextStr().trim().split(",");
+      if (p.length !== 2) throw new Error(`Expected point at line ${pos}`);
+      return [parseFloat(p[0]), parseFloat(p[1])];
+    };
+    const expect = (tag) => {
+      const s = nextStr();
+      if (s !== tag) throw new Error(`Expected "${tag}" at line ${pos}, got "${s}"`);
+    };
+
+    const parsePrimitive = (gt, ver) => {
+      if (gt === 1) return { type: 1, pt: nextPt() };
+      if (gt === 2) {
+        const p0 = nextPt(), p1 = nextPt();
+        if (ver >= 7) {
+          const sc = nextInt();
+          for (let k = 0; k < sc; k++) { nextPt(); nextPt(); }
+        }
+        return { type: 2, p0, p1 };
+      }
+      if (gt === 3) return { type: 3, center: nextPt(), radius: nextFloat(), startAngle: nextFloat(), endAngle: nextFloat() };
+      if (gt === 4) return { type: 4, center: nextPt(), radius: nextFloat() };
+      if (gt === 5) return { type: 5, center: nextPt(), majorEp: nextPt(), minorRatio: nextFloat(), startAngle: nextFloat(), endAngle: nextFloat() };
+      if (gt === 6) {
+        const closed = nextInt() !== 0;
+        const nv = nextInt();
+        const verts = [];
+        for (let k = 0; k < nv; k++) verts.push({ pt: nextPt(), bulge: nextFloat() });
+        return { type: 6, closed, verts };
+      }
+      if (gt === 7) {
+        nextInt(); nextInt();
+        const nc = nextInt();
+        const ctrl = [];
+        for (let k = 0; k < nc; k++) ctrl.push(nextPt());
+        const nk = nextInt();
+        const knots = [];
+        for (let k = 0; k < nk; k++) knots.push(nextFloat());
+        return { type: 7, ctrl, knots };
+      }
+      throw new Error(`Unsupported primitive type ${gt} at line ${pos}`);
+    };
+
+    const parseCrafts = () => {
+      expect("<Crafts>");
+      nextInt(); nextFloat();
+      expect("<PWM Control>");
+      const mode = nextInt();
+      const pairCnt = nextInt();
+      for (let k = 0; k < pairCnt; k++) { nextFloat(); nextFloat(); }
+      const togCnt = nextInt();
+      const toggles = [];
+      for (let k = 0; k < togCnt; k++) toggles.push(nextFloat());
+      expect("<End PWM Control>");
+      nextFloat(); nextFloat();
+      expect("<GuideCurve Para>");
+      nextInt(); nextFloat(); nextFloat(); nextFloat(); nextInt();
+      nextInt(); nextFloat(); nextFloat(); nextFloat();
+      expect("<End GuideCurve Para>");
+      expect("<coolPos Para>");
+      const cc = nextInt();
+      for (let k = 0; k < cc; k++) nextFloat();
+      expect("<End coolPos Para>");
+      expect("<End Crafts>");
+      return { pwmMode: mode, toggles };
+    };
+
+    const parseContour = (ver) => {
+      nextFloat(); // tolerance
+      expect("<Glyphs>");
+      const totalLength = nextFloat();
+      nextPt(); nextPt(); nextPt(); nextPt();
+      const glyCount = nextInt();
+      const glyphs = [];
+      for (let k = 0; k < glyCount; k++) {
+        const h = nextStr();
+        if (!h.startsWith("####Gly:")) throw new Error(`Expected ####Gly: at line ${pos}, got "${h}"`);
+        nextInt(); // dir
+        const gt = nextInt();
+        glyphs.push(parsePrimitive(gt, ver));
+      }
+      if (ver >= 7 && peek() !== "<Vision Feature>" && peek() !== "<End Glyphs>") {
+        nextInt(); // scan_flag
+        const mc = nextInt();
+        for (let k = 0; k < mc; k++) { nextFloat(); nextInt(); nextInt(); }
+      }
+      if (ver >= 8 && peek() === "<Vision Feature>") {
+        expect("<Vision Feature>");
+        nextInt();
+        expect("<End Vision Feature>");
+      }
+      expect("<End Glyphs>");
+      const layer = nextInt();
+      const flag = nextInt();
+      const crafts = parseCrafts();
+      return { totalLength, glyphs, layer, flag, crafts };
+    };
+
+    const parseGroup = (ver) => {
+      nextFloat(); nextPt(); nextPt(); nextPt(); nextPt();
+      const count = nextInt();
+      const elements = [];
+      for (let k = 0; k < count; k++) {
+        const h = nextStr();
+        if (!h.startsWith("####Group elem NO:")) throw new Error(`Expected ####Group elem NO: at line ${pos}`);
+        elements.push(parseContour(ver));
+      }
+      const layer = nextInt();
+      const flag = nextInt();
+      return { elements, layer, flag };
+    };
+
+    expect("scFlie");
+    const version = nextInt();
+    expect("<Begin Graphs>");
+    const gCount = nextInt();
+    const graphs = [];
+    for (let i = 0; i < gCount; i++) {
+      const gh = nextStr();
+      if (!gh.startsWith("####graph NO:")) throw new Error(`Expected ####graph NO: at line ${pos}`);
+      const gtype = nextInt();
+      if (gtype === 8) {
+        graphs.push({ gtype, contour: parseContour(version) });
+      } else if (gtype === 9) {
+        graphs.push({ gtype, group: parseGroup(version) });
+      } else if (gtype === 10) {
+        nextPt(); nextFloat(); nextFloat(); nextFloat(); nextStr();
+        expect("<Text para>");
+        nextStr(); nextFloat(); nextFloat(); nextFloat();
+        expect("<End Text para>");
+        graphs.push({ gtype, group: parseGroup(version) });
+      } else if (gtype === 11) {
+        const group = parseGroup(version);
+        expect("<Scan path>");
+        const pc = nextInt();
+        const paths = [];
+        for (let p = 0; p < pc; p++) {
+          const ph = nextStr();
+          if (!ph.startsWith("####Path:")) throw new Error(`Expected ####Path: at line ${pos}`);
+          paths.push(parseContour(version));
+        }
+        let scanMode = 4;
+        if (peek() !== "<End Scan path>") scanMode = nextInt();
+        expect("<End Scan path>");
+        graphs.push({ gtype, group, paths, scanMode });
+      } else if (gtype === 12) {
+        const group = parseGroup(version);
+        const lc = nextInt();
+        for (let l = 0; l < lc; l++) {
+          nextStr(); nextInt(); nextInt();
+          nextFloat(); nextFloat(); nextFloat(); nextFloat();
+          nextPt(); nextPt();
+        }
+        graphs.push({ gtype, group });
+      } else {
+        throw new Error(`Unsupported gtype=${gtype} at line ${pos}`);
+      }
+    }
+    return { version, graphs };
+  }
+
+  function bisectRight(arr, x) {
+    let lo = 0, hi = arr.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (arr[mid] <= x) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  }
+
+  function splitByPwms(c0, c1, normLen, pwms, startOn) {
+    if (c1 <= c0 || normLen <= 0 || !pwms.length) return [[c0, c1, startOn]];
+    const f0 = c0 / normLen, f1 = c1 / normLen;
+    let idx = bisectRight(pwms, f0);
+    const cuts = [c0];
+    let curOn = startOn ^ ((idx % 2) === 1);
+    const states = [curOn];
+    while (idx < pwms.length && pwms[idx] < f1) {
+      const cs = pwms[idx] * normLen;
+      if (cs - cuts[cuts.length - 1] > 1e-6 && c1 - cs > 1e-6) {
+        cuts.push(cs);
+        curOn = !curOn;
+        states.push(curOn);
+      }
+      idx++;
+    }
+    cuts.push(c1);
+    const res = [];
+    for (let i = 0; i < states.length; i++) res.push([cuts[i], cuts[i + 1], states[i]]);
+    return res;
+  }
+
+  function simulateDoc(doc, cfg) {
+    const moves = [];
+    const refGroupSegs = [];
+    const diag = {
+      version: doc.version,
+      controller: cfg.controller,
+      totalTime: 0, engraveTime: 0, cutTime: 0, rapidTime: 0, pierceTime: 0,
+      beamOnMm: 0, beamOffScanMm: 0, rapidMm: 0, pierceCount: 0,
+      dangerBurnMm: 0, turnBurnCount: 0,
+      polarityInverted: false,
+      engraveAfterCut: false,
+      outerBeforeInner: false,
+      verdict: "SAFE",
+      issues: [], warnings: [],
+      partBbox: null, travelBbox: null,
+    };
+
+    let minTx = Infinity, minTy = Infinity, maxTx = -Infinity, maxTy = -Infinity;
+    let minPx = Infinity, minPy = Infinity, maxPx = -Infinity, maxPy = -Infinity;
+    const updTravel = (x, y) => {
+      if (x < minTx) minTx = x; if (x > maxTx) maxTx = x;
+      if (y < minTy) minTy = y; if (y > maxTy) maxTy = y;
+    };
+    const updPart = (x, y) => {
+      if (x < minPx) minPx = x; if (x > maxPx) maxPx = x;
+      if (y < minPy) minPy = y; if (y > maxPy) maxPy = y;
+    };
+
+    let hx = 0, hy = 0;
+    let sawCut = false, sawOuterCut = false, scanIdx = 0;
+    let cumTime = 0;
+
+    const pushMove = (kind, x0, y0, x1, y1, beamOn, layer, gIdx, dur, len) => {
+      moves.push({ kind, x0, y0, x1, y1, beamOn, layer, gIdx, dur, len, t0: cumTime, t1: cumTime + dur });
+      cumTime += dur;
+      updTravel(x0, y0); updTravel(x1, y1);
+      if (beamOn) { updPart(x0, y0); updPart(x1, y1); }
+    };
+
+    const addRapid = (tx, ty, layer, gIdx) => {
+      const dist = Math.hypot(tx - hx, ty - hy);
+      if (dist > 1e-4) {
+        const dur = dist / Math.max(1e-3, cfg.rapidSpeed);
+        pushMove("rapid", hx, hy, tx, ty, false, layer, gIdx, dur, dist);
+        diag.rapidMm += dist;
+        diag.rapidTime += dur;
+        hx = tx; hy = ty;
+      }
+    };
+
+    const emitContour = (c, gIdx) => {
+      if (c.layer === 0) {
+        sawCut = true;
+        if (c.flag === 1) sawOuterCut = true;
+        else if (c.flag === 2 && sawOuterCut) {
+          diag.outerBeforeInner = true;
+          diag.warnings.push(`Graph #${gIdx}: Inner cut runs AFTER outer cut.`);
+        }
+      }
+      const segs = [];
+      for (const gly of c.glyphs) {
+        const pts = glyphToPoints(gly);
+        for (let k = 0; k < pts.length - 1; k++) segs.push([pts[k], pts[k + 1]]);
+      }
+      if (!segs.length) return;
+      const sx = segs[0][0][0], sy = segs[0][0][1];
+      if (Math.hypot(sx - hx, sy - hy) > 0.02) {
+        addRapid(sx, sy, c.layer, gIdx);
+        if (cfg.pierceS > 0) {
+          pushMove("pierce", hx, hy, hx, hy, true, c.layer, gIdx, cfg.pierceS, 0);
+          diag.pierceCount++;
+          diag.pierceTime += cfg.pierceS;
+        }
+      }
+      const speed = c.layer === 0 ? cfg.cutSpeed : cfg.scanSpeed;
+      const kind = c.layer === 0 ? "cut" : "engrave";
+      for (const [p0, p1] of segs) {
+        const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+        if (len < 1e-6) continue;
+        const dur = len / Math.max(1e-3, speed);
+        pushMove(kind, p0[0], p0[1], p1[0], p1[1], true, c.layer, gIdx, dur, len);
+        diag.beamOnMm += len;
+        if (kind === "cut") diag.cutTime += dur; else diag.engraveTime += dur;
+        hx = p1[0]; hy = p1[1];
+      }
+    };
+
+    doc.graphs.forEach((g, idx) => {
+      const gIdx = idx + 1;
+      if (g.gtype === 8) emitContour(g.contour, gIdx);
+      else if (g.gtype === 9 || g.gtype === 10 || g.gtype === 12) g.group.elements.forEach((el) => emitContour(el, gIdx));
+      else if (g.gtype === 11) {
+        scanIdx++;
+        if (sawCut) {
+          diag.engraveAfterCut = true;
+          diag.warnings.push(`Graph #${gIdx} (Scan #${scanIdx}): Engraving runs AFTER a Layer 0 cut.`);
+        }
+        const rowMap = new Map();
+        let expectedFillMm = 0;
+        for (const el of g.group.elements) {
+          expectedFillMm += el.totalLength || 0;
+          if (el.glyphs.length && el.glyphs[0].type === 2) {
+            const s = el.glyphs[0];
+            refGroupSegs.push([s.p0[0], s.p0[1], s.p1[0], s.p1[1]]);
+            const yb = Math.round(s.p0[1] * 100);
+            if (!rowMap.has(yb)) rowMap.set(yb, []);
+            rowMap.get(yb).push([Math.min(s.p0[0], s.p1[0]), Math.max(s.p0[0], s.p1[0])]);
+          }
+        }
+        const coveredByFill = (x0, x1, y) => {
+          const yb = Math.round(y * 100), xm = 0.5 * (x0 + x1);
+          for (const dy of [0, -1, 1]) {
+            const list = rowMap.get(yb + dy);
+            if (!list) continue;
+            for (const [xa, xb] of list) if (xm >= xa - 0.08 && xm <= xb + 0.08) return true;
+          }
+          return false;
+        };
+
+        if (!g.paths.length) {
+          diag.issues.push(`Graph #${gIdx}: Empty <Scan path>.`);
+          return;
+        }
+        const sp = g.paths[0];
+        const pwms = sp.crafts.pwmMode === 3 ? sp.crafts.toggles : [];
+        const m = g.group.elements.length;
+        const startOn = cfg.controller === "sp1_v9" ? false : (m > 0 && pwms.length === 2 * m - 2);
+
+        const rawItems = [];
+        let cumTotal = 0;
+        for (const gly of sp.glyphs) {
+          if (gly.type === 2) {
+            const len = Math.hypot(gly.p1[0] - gly.p0[0], gly.p1[1] - gly.p0[1]);
+            rawItems.push({ tag: "seg", c0: cumTotal, c1: cumTotal + len, gly });
+            cumTotal += len;
+          } else if (gly.type === 7) {
+            const pts = bsplineSample(gly.ctrl, gly.knots, 14);
+            const len = polyLength(pts);
+            rawItems.push({ tag: "spline", c0: cumTotal, c1: cumTotal + len, gly, pts });
+            cumTotal += len;
+          }
+        }
+        if (!rawItems.length) return;
+        const normLen = Math.abs(cumTotal - sp.totalLength) < 0.02 ? sp.totalLength : cumTotal;
+
+        const firstPt = rawItems[0].tag === "seg" ? rawItems[0].gly.p0 : rawItems[0].pts[0];
+        addRapid(firstPt[0], firstPt[1], g.group.layer, gIdx);
+
+        let matchedOnMm = 0, scanDangerMm = 0, scanTurnBurns = 0;
+        for (const it of rawItems) {
+          const totalSegLen = it.c1 - it.c0;
+          if (totalSegLen < 1e-8) continue;
+          if (it.tag === "seg") {
+            const dx = it.gly.p1[0] - it.gly.p0[0], dy = it.gly.p1[1] - it.gly.p0[1];
+            const slices = splitByPwms(it.c0, it.c1, normLen, pwms, startOn);
+            for (const [sc0, sc1, isOn] of slices) {
+              const t0 = (sc0 - it.c0) / totalSegLen, t1 = (sc1 - it.c0) / totalSegLen;
+              const sx0 = it.gly.p0[0] + dx * t0, sy0 = it.gly.p0[1] + dy * t0;
+              const sx1 = it.gly.p0[0] + dx * t1, sy1 = it.gly.p0[1] + dy * t1;
+              const slen = sc1 - sc0;
+              const dur = slen / Math.max(1e-3, cfg.scanSpeed);
+              const covered = coveredByFill(sx0, sx1, sy0);
+              let moveKind;
+              if (isOn) {
+                if (covered) {
+                  moveKind = "engrave";
+                  matchedOnMm += slen;
+                } else {
+                  moveKind = slen > 0.04 ? "danger_burn" : "engrave";
+                  if (slen > 0.04) scanDangerMm += slen;
+                }
+                diag.beamOnMm += slen;
+              } else {
+                moveKind = "scan_off";
+                diag.beamOffScanMm += slen;
+              }
+              pushMove(moveKind, sx0, sy0, sx1, sy1, isOn, g.group.layer, gIdx, dur, slen);
+              diag.engraveTime += dur;
+              hx = sx1; hy = sy1;
+            }
+          } else {
+            const fMid = normLen > 0 ? (0.5 * (it.c0 + it.c1)) / normLen : 0;
+            const kMid = pwms.length ? bisectRight(pwms, fMid) : 0;
+            const isOn = pwms.length ? !!(startOn ^ ((kMid % 2) === 1)) : false;
+            let moveKind = "scan_turn";
+            if (isOn) {
+              moveKind = "danger_burn";
+              scanTurnBurns++;
+              scanDangerMm += totalSegLen;
+              diag.beamOnMm += totalSegLen;
+            } else {
+              diag.beamOffScanMm += totalSegLen;
+            }
+            for (let i = 0; i < it.pts.length - 1; i++) {
+              const p0 = it.pts[i], p1 = it.pts[i + 1];
+              const slen = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+              const dur = slen / Math.max(1e-3, cfg.scanSpeed);
+              pushMove(moveKind, p0[0], p0[1], p1[0], p1[1], isOn, g.group.layer, gIdx, dur, slen);
+              diag.engraveTime += dur;
+              hx = p1[0]; hy = p1[1];
+            }
+          }
+        }
+        diag.dangerBurnMm += scanDangerMm;
+        diag.turnBurnCount += scanTurnBurns;
+        const cov = expectedFillMm > 0.1 ? matchedOnMm / expectedFillMm : 1.0;
+        if (scanTurnBurns > 0 || scanDangerMm > 1.0 || cov < 0.70) {
+          diag.polarityInverted = true;
+          diag.verdict = "DANGER";
+          diag.issues.push(
+            `Graph #${gIdx}: INVERTED PWM under '${cfg.controller}' (${scanDangerMm.toFixed(1)} mm overscan burn, ${scanTurnBurns} turnaround burns, ${(cov * 100).toFixed(0)}% letter coverage).`
+          );
+        }
+      }
+    });
+
+    diag.totalTime = cumTime;
+    if (minTx < Infinity) {
+      diag.travelBbox = [minTx, minTy, maxTx, maxTy];
+      if (minTx < 0 || minTy < 0) {
+        diag.warnings.push(`Overscan reaches negative X=${minTx.toFixed(1)} mm, Y=${minTy.toFixed(1)} mm (check soft-limits).`);
+      }
+    }
+    if (minPx < Infinity) diag.partBbox = [minPx, minPy, maxPx, maxPy];
+    return { moves, refGroupSegs, diag };
+  }
+
+  // Generate clean synthetic demo "OK" tag in v9 or broken v7-in-v9 directly in JS
+  function buildDemoChf(mode) {
+    // Two rectangular letter strokes representing "I =" to keep demo clean, fast, and readable
+    const rects = [
+      [[20, 42], [25, 42], [25, 52], [20, 52]],
+      [[30, 42], [44, 42], [44, 45], [30, 45]],
+      [[30, 49], [44, 49], [44, 52], [30, 52]],
+    ];
+    const dy = 0.25, overscan = 60.0;
+    const onSegs = [];
+    let rowIdx = 0;
+    for (let y = 42.1; y <= 51.9; y = +(y + dy).toFixed(4)) {
+      const xs = [];
+      for (const poly of rects) {
+        for (let i = 0; i < poly.length; i++) {
+          const [x1, y1] = poly[i], [x2, y2] = poly[(i + 1) % poly.length];
+          if ((y1 <= y && y < y2) || (y2 <= y && y < y1)) xs.push(x1 + (y - y1) * (x2 - x1) / (y2 - y1));
+        }
+      }
+      xs.sort((a, b) => a - b);
+      const segs = [];
+      for (let i = 0; i + 1 < xs.length; i += 2) segs.push([xs[i], xs[i + 1]]);
+      if (rowIdx % 2 === 1) segs.reverse().forEach(([a, b]) => onSegs.push([b, a, y, -1]));
+      else segs.forEach(([a, b]) => onSegs.push([a, b, y, 1]));
+      rowIdx++;
+    }
+
+    const craftsBlock = (pwmMode = 1, pwms = []) => [
+      "<Crafts>", "-1", "0.0", "<PWM Control>", String(pwmMode), "0", String(pwms.length),
+      ...pwms.map((v) => v.toFixed(6)), "<End PWM Control>", "0.0", "0.0",
+      "<GuideCurve Para>", "0", "90.000000", "2.000000", "1.000000", "0", "0", "90.000000", "2.000000", "1.000000",
+      "<End GuideCurve Para>", "<coolPos Para>", "0", "<End coolPos Para>", "<End Crafts>",
+    ];
+
+    const v9 = mode === "valid_v9";
+    const lines = ["scFlie", "9", "<Begin Graphs>", "3", "####graph NO:1", "11", "0.0", "20.000000,42.100000", "44.000000,51.900000",
+      `${onSegs[0][0].toFixed(6)},${onSegs[0][2].toFixed(6)}`, `${onSegs[onSegs.length - 1][1].toFixed(6)},${onSegs[onSegs.length - 1][2].toFixed(6)}`,
+      String(onSegs.length)];
+
+    onSegs.forEach(([xs, xe, y], idx) => {
+      lines.push(`####Group elem NO:${idx + 1}`, "0.010000", "<Glyphs>", Math.abs(xe - xs).toFixed(6),
+        `${Math.min(xs, xe).toFixed(6)},${y.toFixed(6)}`, `${Math.max(xs, xe).toFixed(6)},${y.toFixed(6)}`,
+        `${xs.toFixed(6)},${y.toFixed(6)}`, `${xe.toFixed(6)},${y.toFixed(6)}`,
+        "1", "####Gly: 1", "1", "2", `${xs.toFixed(6)},${y.toFixed(6)}`, `${xe.toFixed(6)},${y.toFixed(6)}`,
+        "0", "0", "0", "<Vision Feature>", "0", "<End Vision Feature>", "<End Glyphs>", "6", "2", ...craftsBlock(1, []));
+    });
+
+    const glys = [], pwms = [];
+    let cum = 0;
+    const [xs0, , y0, d0] = onSegs[0];
+    const pLeadIn = [xs0 - d0 * overscan, y0];
+    if (v9) {
+      glys.push({ t: 2, a: pLeadIn, b: [xs0, y0] });
+      cum += overscan;
+    }
+    for (let i = 0; i < onSegs.length; i++) {
+      const [xs, xe, y, d] = onSegs[i];
+      if (v9) pwms.push(cum);
+      glys.push({ t: 2, a: [xs, y], b: [xe, y] });
+      cum += Math.abs(xe - xs);
+      if (v9) pwms.push(cum);
+      if (i === onSegs.length - 1) break;
+      if (!v9) pwms.push(cum);
+      const [nxs, , ny] = onSegs[i + 1];
+      if (Math.abs(ny - y) < 1e-6) {
+        glys.push({ t: 2, a: [xe, y], b: [nxs, ny] });
+        cum += Math.abs(nxs - xe);
+      } else {
+        const p0 = [xe + d * overscan, y], p5 = [nxs + d * overscan, ny];
+        const xExt = d > 0 ? Math.max(p0[0], p5[0]) : Math.min(p0[0], p5[0]);
+        const ctrl = [p0, [xExt + d * 0.4, y], [xExt + d * 2.4, y], [xExt + d * 2.8, ny], [xExt + d * 0.8, ny], p5];
+        glys.push({ t: 2, a: [xe, y], b: p0 });
+        glys.push({ t: 7, ctrl });
+        glys.push({ t: 2, a: p5, b: [nxs, ny] });
+        cum += Math.abs(p0[0] - xe) + polyLength(bsplineSample(ctrl, BSPLINE_KNOTS, 14)) + Math.abs(nxs - p5[0]);
+      }
+      if (!v9) pwms.push(cum);
+    }
+    const [, xeL, yL, dL] = onSegs[onSegs.length - 1];
+    const pLeadOut = [xeL + dL * overscan, yL];
+    if (v9) {
+      glys.push({ t: 2, a: [xeL, yL], b: pLeadOut });
+      cum += overscan;
+    }
+    const fracs = pwms.map((m) => m / cum);
+    lines.push("6", "1", "<Scan path>", "1", "####Path:1", "0.010000", "<Glyphs>", cum.toFixed(6),
+      "-42.800000,42.100000", "106.800000,51.900000",
+      v9 ? `${pLeadIn[0].toFixed(6)},${pLeadIn[1].toFixed(6)}` : `${xs0.toFixed(6)},${y0.toFixed(6)}`,
+      v9 ? `${pLeadOut[0].toFixed(6)},${pLeadOut[1].toFixed(6)}` : `${xeL.toFixed(6)},${yL.toFixed(6)}`,
+      String(glys.length));
+    glys.forEach((g, idx) => {
+      lines.push(`####Gly: ${idx + 1}`, "1", String(g.t));
+      if (g.t === 2) lines.push(`${g.a[0].toFixed(6)},${g.a[1].toFixed(6)}`, `${g.b[0].toFixed(6)},${g.b[1].toFixed(6)}`, "0");
+      else {
+        lines.push("0", "0", "6", ...g.ctrl.map((c) => `${c[0].toFixed(6)},${c[1].toFixed(6)}`), "10",
+          ...BSPLINE_KNOTS.map((k) => (k === 0 ? "0.0" : k.toFixed(6))));
+      }
+    });
+    lines.push("4", "0", "<Vision Feature>", "0", "<End Vision Feature>", "<End Glyphs>", "6", "1",
+      ...craftsBlock(3, fracs), "4", "<End Scan path>");
+
+    // Inner circle + outer tag border
+    lines.push("####graph NO:2", "8", "0.010000", "<Glyphs>", (2 * Math.PI * 6).toFixed(6), "26.000000,19.000000",
+      "38.000000,31.000000", "38.000000,25.000000", "38.000000,25.000000", "1", "####Gly: 1", "1", "4",
+      "32.000000,25.000000", "6.000000", "0", "0", "<Vision Feature>", "0", "<End Vision Feature>", "<End Glyphs>",
+      "0", "2", ...craftsBlock(1, []));
+
+    lines.push("####graph NO:3", "8", "0.010000", "<Glyphs>", "184.000000", "10.000000,10.000000", "54.000000,58.000000",
+      "10.000000,10.000000", "10.000000,10.000000", "1", "####Gly: 1", "1", "6", "1", "4",
+      "10.000000,10.000000", "0.0", "54.000000,10.000000", "0.0", "54.000000,58.000000", "0.0", "10.000000,58.000000", "0.0",
+      "0", "0", "<Vision Feature>", "0", "<End Vision Feature>", "<End Glyphs>", "0", "1", ...craftsBlock(1, []));
+
+    lines.push("<End Graphs>", "<Begin Vision>", "0", "<End Vision>", "0", "0.0", "0.000000,0.000000", "0.000000,0.000000", "eof");
+    return lines.join("\r\n") + "\r\n";
+  }
+
+  // --- UI & Canvas Renderer State ---
+  const canvas = document.getElementById("simCanvas");
+  const ctx = canvas.getContext("2d");
+  const wrap = document.getElementById("viewportWrap");
+
+  let parsedDoc = null;
+  let currentFilename = "demo_valid_v9.chf";
+  let sim = null;
+  let progressS = 0; // elapsed seconds in simulation
+  let playing = false;
+  let lastTs = 0;
+  const view = { cx: 35, cy: 35, scale: 6 }; // world mm center & px per mm
+
+  const els = {
+    badge: document.getElementById("fileMetaBadge"),
+    controller: document.getElementById("controllerSelect"),
+    verdictBox: document.getElementById("verdictBox"),
+    verdictTitle: document.getElementById("verdictTitle"),
+    verdictVersion: document.getElementById("verdictVersion"),
+    verdictMsg: document.getElementById("verdictMsg"),
+    alertList: document.getElementById("alertList"),
+    statTime: document.getElementById("statTime"),
+    statBeamOn: document.getElementById("statBeamOn"),
+    statScanOff: document.getElementById("statScanOff"),
+    statDanger: document.getElementById("statDanger"),
+    statTurnBurns: document.getElementById("statTurnBurns"),
+    statPierces: document.getElementById("statPierces"),
+    statRapid: document.getElementById("statRapid"),
+    statPartBbox: document.getElementById("statPartBbox"),
+    statTravelBbox: document.getElementById("statTravelBbox"),
+    chkOverscan: document.getElementById("chkOverscan"),
+    chkRapids: document.getElementById("chkRapids"),
+    chkRefGroup: document.getElementById("chkRefGroup"),
+    chkFullStatic: document.getElementById("chkFullStatic"),
+    inpScanSpeed: document.getElementById("inpScanSpeed"),
+    inpCutSpeed: document.getElementById("inpCutSpeed"),
+    inpRapidSpeed: document.getElementById("inpRapidSpeed"),
+    inpPierceMs: document.getElementById("inpPierceMs"),
+    playBtn: document.getElementById("playBtn"),
+    restartBtn: document.getElementById("restartBtn"),
+    speedSelect: document.getElementById("speedSelect"),
+    scrubber: document.getElementById("scrubber"),
+    timeReadout: document.getElementById("timeReadout"),
+    beamLed: document.getElementById("beamLed"),
+    beamStateTxt: document.getElementById("beamStateTxt"),
+    coordTxt: document.getElementById("coordTxt"),
+    graphHud: document.getElementById("graphHud"),
+  };
+
+  function getConfig() {
+    return {
+      controller: els.controller.value,
+      scanSpeed: Math.max(10, parseFloat(els.inpScanSpeed.value) || 400),
+      cutSpeed: Math.max(1, parseFloat(els.inpCutSpeed.value) || 40),
+      rapidSpeed: Math.max(20, parseFloat(els.inpRapidSpeed.value) || 500),
+      pierceS: Math.max(0, (parseFloat(els.inpPierceMs.value) || 0) / 1000),
+    };
+  }
+
+  function fitView(focusPart = false) {
+    if (!sim) return;
+    const bb = (focusPart && sim.diag.partBbox) ? sim.diag.partBbox : (sim.diag.travelBbox || sim.diag.partBbox);
+    if (!bb) return;
+    const [x0, y0, x1, y1] = bb;
+    const w = Math.max(10, x1 - x0), h = Math.max(10, y1 - y0);
+    view.cx = 0.5 * (x0 + x1);
+    view.cy = 0.5 * (y0 + y1);
+    const pad = 0.84;
+    view.scale = Math.min((canvas.clientWidth * pad) / w, (canvas.clientHeight * pad) / h);
+    view.scale = Math.max(0.4, Math.min(80, view.scale));
+    draw();
+  }
+
+  function updateSidebar() {
+    const d = sim.diag;
+    els.badge.textContent = `${currentFilename} | scFlie v${d.version} | ${parsedDoc.graphs.length} graphs`;
+    els.verdictVersion.textContent = `scFlie v${d.version}`;
+    if (d.verdict === "SAFE") {
+      els.verdictBox.className = "verdict-box safe";
+      els.verdictTitle.textContent = "SAFE TO RUN";
+      els.verdictMsg.textContent = d.warnings.length
+        ? "Beam modulation verified safe (review warnings below)."
+        : "Beam turns ON only inside target strokes & cuts. Gray overscan is PWM-0 OFF.";
+    } else {
+      els.verdictBox.className = "verdict-box danger";
+      els.verdictTitle.textContent = "DANGER: OVERSCAN BURN";
+      els.verdictMsg.textContent = "PWM toggles are inverted or misaligned for the selected controller. Running this on metal burns gray lines instead of text!";
+    }
+    els.alertList.innerHTML = "";
+    for (const msg of d.issues) {
+      const li = document.createElement("li"); li.className = "err"; li.textContent = msg; els.alertList.appendChild(li);
+    }
+    for (const msg of d.warnings) {
+      const li = document.createElement("li"); li.className = "warn"; li.textContent = msg; els.alertList.appendChild(li);
+    }
+
+    els.statTime.textContent = `${d.totalTime.toFixed(1)} s`;
+    els.statBeamOn.textContent = `${d.beamOnMm.toFixed(1)} mm`;
+    els.statScanOff.textContent = `${d.beamOffScanMm.toFixed(1)} mm`;
+    els.statDanger.textContent = `${d.dangerBurnMm.toFixed(1)} mm`;
+    els.statDanger.className = d.dangerBurnMm > 0.5 ? "v danger-txt" : "v safe-txt";
+    els.statTurnBurns.textContent = String(d.turnBurnCount);
+    els.statTurnBurns.className = d.turnBurnCount > 0 ? "v danger-txt" : "v safe-txt";
+    els.statPierces.textContent = String(d.pierceCount);
+    els.statRapid.textContent = `${d.rapidMm.toFixed(1)} mm`;
+    els.statPartBbox.textContent = d.partBbox ? `[${d.partBbox[0].toFixed(1)}..${d.partBbox[2].toFixed(1)}, ${d.partBbox[1].toFixed(1)}..${d.partBbox[3].toFixed(1)}]` : "-";
+    els.statTravelBbox.textContent = d.travelBbox ? `[${d.travelBbox[0].toFixed(1)}..${d.travelBbox[2].toFixed(1)}, ${d.travelBbox[1].toFixed(1)}..${d.travelBbox[3].toFixed(1)}]` : "-";
+  }
+
+  function runSimulation(resetTime = true, autoFit = false) {
+    if (!parsedDoc) return;
+    sim = simulateDoc(parsedDoc, getConfig());
+    if (resetTime) {
+      progressS = sim.diag.totalTime; // start completed so user immediately sees full trace + verdict, Ready to Replay
+      playing = false;
+      els.playBtn.textContent = "Play";
+    } else if (progressS > sim.diag.totalTime) {
+      progressS = sim.diag.totalTime;
+    }
+    updateSidebar();
+    syncScrubber();
+    if (autoFit) fitView(false);
+    else draw();
+  }
+
+  function loadChfString(text, name, autoPlay = false) {
+    try {
+      parsedDoc = parseChfText(text);
+      currentFilename = name || "job.chf";
+      runSimulation(true, true);
+      if (autoPlay) {
+        progressS = 0;
+        playing = true;
+        els.playBtn.textContent = "Pause";
+        requestAnimationFrame(tick);
+      }
+    } catch (err) {
+      alert(`Failed to parse CHF: ${err.message}`);
+    }
+  }
+
+  function syncScrubber() {
+    if (!sim || sim.diag.totalTime <= 0) {
+      els.scrubber.value = 0;
+      els.timeReadout.textContent = "0.00s / 0.00s";
+      return;
+    }
+    els.scrubber.value = Math.round((progressS / sim.diag.totalTime) * 1000);
+    els.timeReadout.textContent = `${progressS.toFixed(2)}s / ${sim.diag.totalTime.toFixed(2)}s`;
+  }
+
+  function resizeCanvas() {
+    const dpr = window.devicePixelRatio || 1;
+    const w = wrap.clientWidth, h = wrap.clientHeight;
+    canvas.width = Math.max(1, Math.floor(w * dpr));
+    canvas.height = Math.max(1, Math.floor(h * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw();
+  }
+
+  function worldToScreen(wx, wy) {
+    return [
+      canvas.clientWidth * 0.5 + (wx - view.cx) * view.scale,
+      canvas.clientHeight * 0.5 - (wy - view.cy) * view.scale,
+    ];
+  }
+
+  function screenToWorld(sx, sy) {
+    return [
+      view.cx + (sx - canvas.clientWidth * 0.5) / view.scale,
+      view.cy - (sy - canvas.clientHeight * 0.5) / view.scale,
+    ];
+  }
+
+  function draw() {
+    const W = canvas.clientWidth, H = canvas.clientHeight;
+    ctx.fillStyle = "#080b0e";
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle 10mm grid + origin crosshair
+    const [wx0, wy1] = screenToWorld(0, 0);
+    const [wx1, wy0] = screenToWorld(W, H);
+    const step = view.scale < 2 ? 50 : (view.scale > 15 ? 5 : 10);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "#131922";
+    ctx.beginPath();
+    for (let gx = Math.floor(wx0 / step) * step; gx <= wx1; gx += step) {
+      const [sx] = worldToScreen(gx, 0);
+      ctx.moveTo(sx, 0); ctx.lineTo(sx, H);
+    }
+    for (let gy = Math.floor(wy0 / step) * step; gy <= wy1; gy += step) {
+      const [, sy] = worldToScreen(0, gy);
+      ctx.moveTo(0, sy); ctx.lineTo(W, sy);
+    }
+    ctx.stroke();
+
+    // Axes X=0, Y=0
+    const [ox, oy] = worldToScreen(0, 0);
+    ctx.strokeStyle = "#263244";
+    ctx.beginPath();
+    ctx.moveTo(ox, 0); ctx.lineTo(ox, H);
+    ctx.moveTo(0, oy); ctx.lineTo(W, oy);
+    ctx.stroke();
+    ctx.strokeStyle = "#ef4444";
+    ctx.beginPath();
+    ctx.moveTo(ox - 7, oy - 7); ctx.lineTo(ox + 7, oy + 7);
+    ctx.moveTo(ox - 7, oy + 7); ctx.lineTo(ox + 7, oy - 7);
+    ctx.stroke();
+
+    if (!sim) return;
+
+    const showOverscan = els.chkOverscan.checked;
+    const showRapids = els.chkRapids.checked;
+    const showRef = els.chkRefGroup.checked;
+    const showDimFuture = els.chkFullStatic.checked;
+
+    if (showRef && sim.refGroupSegs.length) {
+      ctx.strokeStyle = "rgba(250, 204, 21, 0.35)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (const [x0, y0, x1, y1] of sim.refGroupSegs) {
+        const [a, b] = worldToScreen(x0, y0), [c, d] = worldToScreen(x1, y1);
+        ctx.moveTo(a, b); ctx.lineTo(c, d);
+      }
+      ctx.stroke();
+    }
+
+    const drawBatch = (filterFn, color, lw, dashed = false) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lw;
+      if (dashed) ctx.setLineDash([4, 4]);
+      else ctx.setLineDash([]);
+      ctx.beginPath();
+      for (const m of sim.moves) {
+        const pass = filterFn(m);
+        if (!pass) continue;
+        const frac = m.dur > 0 ? Math.min(1, Math.max(0, (progressS - m.t0) / m.dur)) : (progressS >= m.t0 ? 1 : 0);
+        if (frac <= 0 && !showDimFuture) continue;
+        const tEnd = (frac <= 0 && showDimFuture) ? 1 : frac;
+        const [sx0, sy0] = worldToScreen(m.x0, m.y0);
+        const [sx1, sy1] = worldToScreen(m.x0 + (m.x1 - m.x0) * tEnd, m.y0 + (m.y1 - m.y0) * tEnd);
+        ctx.moveTo(sx0, sy0); ctx.lineTo(sx1, sy1);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    };
+
+    if (showDimFuture) {
+      drawBatch((m) => m.beamOn && m.t0 > progressS, "rgba(148, 163, 184, 0.16)", 1);
+    }
+
+    // Active / executed moves up to progressS
+    if (showRapids) {
+      drawBatch((m) => m.kind === "rapid" && m.t0 <= progressS, "rgba(100, 116, 139, 0.55)", 1, true);
+    }
+    if (showOverscan) {
+      drawBatch((m) => (m.kind === "scan_off" || m.kind === "scan_turn") && m.t0 <= progressS, "rgba(85, 96, 112, 0.65)", 1);
+    }
+    drawBatch((m) => m.kind === "engrave" && m.t0 <= progressS, "#5ce1ff", Math.max(1.2, Math.min(2.5, view.scale * 0.18)));
+    drawBatch((m) => m.kind === "cut" && m.t0 <= progressS, "#22eb43", Math.max(1.4, Math.min(3.0, view.scale * 0.22)));
+    drawBatch((m) => m.kind === "danger_burn" && m.t0 <= progressS, "#ff3b3b", Math.max(2.0, Math.min(4.0, view.scale * 0.35)));
+
+    // Find active move for laser head reticle
+    let active = sim.moves.length ? sim.moves[sim.moves.length - 1] : null;
+    let hx = 0, hy = 0, activeKind = "idle";
+    if (sim.moves.length) {
+      for (let i = 0; i < sim.moves.length; i++) {
+        const m = sim.moves[i];
+        if (progressS <= m.t1 || i === sim.moves.length - 1) {
+          active = m;
+          const frac = m.dur > 0 ? Math.min(1, Math.max(0, (progressS - m.t0) / m.dur)) : 1;
+          hx = m.x0 + (m.x1 - m.x0) * frac;
+          hy = m.y0 + (m.y1 - m.y0) * frac;
+          activeKind = progressS >= sim.diag.totalTime ? "done" : m.kind;
+          break;
+        }
+      }
+    }
+
+    const [hsx, hsy] = worldToScreen(hx, hy);
+    // Reticle crosshair
+    ctx.strokeStyle = activeKind === "danger_burn" ? "#ff3b3b" : "#ffffff";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(hsx, hsy, 8, 0, 2 * Math.PI);
+    ctx.moveTo(hsx - 13, hsy); ctx.lineTo(hsx - 4, hsy);
+    ctx.moveTo(hsx + 4, hsy); ctx.lineTo(hsx + 13, hsy);
+    ctx.moveTo(hsx, hsy - 13); ctx.lineTo(hsx, hsy - 4);
+    ctx.moveTo(hsx, hsy + 4); ctx.lineTo(hsx, hsy + 13);
+    ctx.stroke();
+
+    if (active && progressS < sim.diag.totalTime && active.beamOn) {
+      const sparkColor = active.kind === "danger_burn" ? "#ff3b3b" : (active.kind === "cut" ? "#facc15" : "#78e1ff");
+      const grad = ctx.createRadialGradient(hsx, hsy, 1, hsx, hsy, 16);
+      grad.addColorStop(0, "#ffffff");
+      grad.addColorStop(0.35, sparkColor);
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(hsx, hsy, 16, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+
+    // Update HUD
+    els.coordTxt.textContent = `X ${hx.toFixed(2)}  Y ${hy.toFixed(2)} mm`;
+    if (active) {
+      els.graphHud.textContent = `Graph ${active.gIdx} / ${parsedDoc.graphs.length} | Layer ${active.layer}`;
+    }
+    const ledMap = {
+      engrave: ["on-engrave", "BEAM ON - ENGRAVE"],
+      cut: ["on-cut", "BEAM ON - CUT"],
+      pierce: ["on-cut", "BEAM ON - PIERCE"],
+      danger_burn: ["danger", "DANGER - OVERSCAN BURN!"],
+      scan_off: ["off", "BEAM OFF - OVERSCAN/GAP"],
+      scan_turn: ["off", "BEAM OFF - TURNAROUND"],
+      rapid: ["off", "BEAM OFF - RAPID"],
+      done: ["off", "COMPLETE"],
+      idle: ["off", "IDLE"],
+    };
+    const [cls, label] = ledMap[activeKind] || ["off", "IDLE"];
+    els.beamLed.className = `led ${cls}`;
+    els.beamStateTxt.textContent = label;
+  }
+
+  function tick(ts) {
+    if (!playing) { lastTs = 0; return; }
+    if (!lastTs) lastTs = ts;
+    const dt = Math.min(0.1, (ts - lastTs) / 1000);
+    lastTs = ts;
+    const mult = parseFloat(els.speedSelect.value) || 20;
+    progressS = Math.min(sim.diag.totalTime, progressS + dt * mult);
+    syncScrubber();
+    draw();
+    if (progressS >= sim.diag.totalTime) {
+      playing = false;
+      els.playBtn.textContent = "Play";
+      return;
+    }
+    requestAnimationFrame(tick);
+  }
+
+  // Pan & zoom pointer interactions
+  let dragging = false, lastX = 0, lastY = 0;
+  canvas.addEventListener("pointerdown", (e) => {
+    dragging = true; lastX = e.clientX; lastY = e.clientY;
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - lastX, dy = e.clientY - lastY;
+    lastX = e.clientX; lastY = e.clientY;
+    view.cx -= dx / view.scale;
+    view.cy += dy / view.scale;
+    draw();
+  });
+  canvas.addEventListener("pointerup", () => { dragging = false; });
+  canvas.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    const [wxBefore, wyBefore] = screenToWorld(mx, my);
+    const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+    view.scale = Math.max(0.3, Math.min(120, view.scale * factor));
+    const [wxAfter, wyAfter] = screenToWorld(mx, my);
+    view.cx += (wxBefore - wxAfter);
+    view.cy += (wyBefore - wyAfter);
+    draw();
+  }, { passive: false });
+
+  // Drag & Drop .chf files
+  const dropOverlay = document.getElementById("dropOverlay");
+  window.addEventListener("dragover", (e) => { e.preventDefault(); dropOverlay.classList.add("active"); });
+  window.addEventListener("dragleave", (e) => { if (e.relatedTarget === null) dropOverlay.classList.remove("active"); });
+  window.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dropOverlay.classList.remove("active");
+    const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (file) file.text().then((txt) => loadChfString(txt, file.name, true));
+  });
+
+  document.getElementById("fileInput").addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (file) file.text().then((txt) => loadChfString(txt, file.name, true));
+  });
+
+  document.getElementById("demoValidBtn").addEventListener("click", () => {
+    els.controller.value = "sp1_v9";
+    loadChfString(buildDemoChf("valid_v9"), "demo_valid_v9.chf", true);
+  });
+  document.getElementById("demoBugBtn").addEventListener("click", () => {
+    els.controller.value = "sp1_v9";
+    loadChfString(buildDemoChf("inverted_bug"), "demo_inverted_v7_on_sp1.chf", true);
+  });
+  document.getElementById("fitBtn").addEventListener("click", () => fitView(false));
+
+  els.playBtn.addEventListener("click", () => {
+    if (!sim) return;
+    if (progressS >= sim.diag.totalTime) progressS = 0;
+    playing = !playing;
+    els.playBtn.textContent = playing ? "Pause" : "Play";
+    if (playing) requestAnimationFrame(tick);
+  });
+  els.restartBtn.addEventListener("click", () => {
+    if (!sim) return;
+    progressS = 0;
+    playing = true;
+    els.playBtn.textContent = "Pause";
+    syncScrubber();
+    requestAnimationFrame(tick);
+  });
+  els.scrubber.addEventListener("input", () => {
+    if (!sim) return;
+    playing = false;
+    els.playBtn.textContent = "Play";
+    progressS = (parseInt(els.scrubber.value, 10) / 1000) * sim.diag.totalTime;
+    syncScrubber();
+    draw();
+  });
+
+  els.controller.addEventListener("change", () => runSimulation(false, false));
+  [els.inpScanSpeed, els.inpCutSpeed, els.inpRapidSpeed, els.inpPierceMs].forEach((inp) =>
+    inp.addEventListener("change", () => runSimulation(false, false))
+  );
+  [els.chkOverscan, els.chkRapids, els.chkRefGroup, els.chkFullStatic].forEach((chk) =>
+    chk.addEventListener("change", () => draw())
+  );
+
+  window.addEventListener("keydown", (e) => {
+    if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+    if (e.code === "Space") { e.preventDefault(); els.playBtn.click(); }
+    else if (e.key === "r" || e.key === "R") els.restartBtn.click();
+    else if (e.key === "f" || e.key === "F") fitView(false);
+  });
+
+  window.addEventListener("resize", resizeCanvas);
+  resizeCanvas();
+
+  // Boot with pre-injected CHF (from `mlaser-chf simulate -o sim.html`) or built-in Valid v9 Demo
+  if (window.__INITIAL_CHF__ && window.__INITIAL_CHF__.text) {
+    if (window.__INITIAL_CHF__.controller) els.controller.value = window.__INITIAL_CHF__.controller;
+    loadChfString(window.__INITIAL_CHF__.text, window.__INITIAL_CHF__.filename || "job.chf", false);
+  } else {
+    loadChfString(buildDemoChf("valid_v9"), "demo_valid_v9.chf", false);
+  }
+})();
+</script>
+</body>
+</html>

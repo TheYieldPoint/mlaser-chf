@@ -33,6 +33,13 @@ from .model import (
 )
 from .parser import ChfParseError, parse_chf_file, parse_chf_text
 from .preview import render_svg
+from .simulator import (
+    SimDiagnostics,
+    SimMove,
+    SimulationResult,
+    render_simulator_html,
+    simulate_document,
+)
 from .validate import ValidationReport, validate_document
 from .writer import (
     build_circle_contour,
@@ -67,6 +74,9 @@ __all__ = [
     "ScanGraph",
     "ScanPath",
     "SegmentGlyph",
+    "SimDiagnostics",
+    "SimMove",
+    "SimulationResult",
     "SplineGlyph",
     "TextGraph",
     "TextPara",
@@ -82,7 +92,9 @@ __all__ = [
     "migrate_scan_version",
     "parse_chf_file",
     "parse_chf_text",
+    "render_simulator_html",
     "render_svg",
+    "simulate_document",
     "slice_polygons_linear_fill",
     "validate_document",
     "write_chf_file",

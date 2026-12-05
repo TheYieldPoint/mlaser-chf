@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
+import webbrowser
 from collections import Counter
 from typing import List, Optional
 
@@ -11,6 +13,7 @@ from .dxf_convert import dxf_to_chf
 from .model import ContourExGraph, ContourGraph, GroupGraph, ScanGraph, TextGraph
 from .parser import parse_chf_file
 from .preview import _collect_doc_bounds, render_svg
+from .simulator import render_simulator_html, simulate_document
 from .validate import validate_document
 from .writer import migrate_scan_version, write_chf_file
 
@@ -110,6 +113,49 @@ def _cmd_migrate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_simulate(args: argparse.Namespace) -> int:
+    with open(args.input, "r", encoding="utf-8", errors="replace") as f:
+        raw_text = f.read()
+    from .parser import parse_chf_text
+
+    doc = parse_chf_text(raw_text)
+    res = simulate_document(
+        doc,
+        controller=args.controller,
+        scan_speed=args.scan_speed,
+        cut_speed=args.cut_speed,
+        rapid_speed=args.rapid_speed,
+        pierce_time_s=args.pierce_ms / 1000.0,
+    )
+    d = res.diagnostics
+    print(f"Simulator ({d.controller_mode}): {args.input} (scFlie v{doc.version}, {len(doc.graphs)} graphs)")
+    print(f"  Verdict:           {d.verdict}")
+    print(f"  Est. Total Time:   {d.total_time_s:.2f} s  (engrave {d.engrave_time_s:.2f}s, cut {d.cut_time_s:.2f}s, pierce {d.pierce_time_s:.2f}s, rapid {d.rapid_time_s:.2f}s)")
+    print(f"  Beam-ON Travel:    {d.beam_on_mm:.2f} mm  | Pierces: {d.pierce_count}")
+    print(f"  PWM-OFF Overscan:  {d.beam_off_scan_mm:.2f} mm | Rapid: {d.rapid_mm:.2f} mm")
+    print(f"  Danger Burn:       {d.danger_burn_mm:.2f} mm | Turnaround Burns: {d.turnaround_burn_count}")
+    print(f"  Part Bounds (ON):  X=[{d.part_bbox[0]:.2f}, {d.part_bbox[2]:.2f}] Y=[{d.part_bbox[1]:.2f}, {d.part_bbox[3]:.2f}] mm")
+    print(f"  Head Bounds (All): X=[{d.travel_bbox[0]:.2f}, {d.travel_bbox[2]:.2f}] Y=[{d.travel_bbox[1]:.2f}, {d.travel_bbox[3]:.2f}] mm")
+    for w in d.warnings:
+        print(f"  WARN:  {w}")
+    for err in d.issues:
+        print(f"  ISSUE: {err}", file=sys.stderr)
+
+    if args.output:
+        html_out = render_simulator_html(
+            chf_text=raw_text,
+            filename=os.path.basename(args.input),
+            controller=args.controller,
+        )
+        with open(args.output, "w", encoding="utf-8") as hf:
+            hf.write(html_out)
+        print(f"Wrote interactive HTML simulator: {args.output}")
+        if args.open:
+            webbrowser.open(f"file:///{os.path.abspath(args.output).replace(os.sep, '/')}")
+
+    return 0 if d.verdict == "SAFE" else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="mlaser-chf",
@@ -152,6 +198,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_mig.add_argument("--version", type=int, default=9, choices=[7, 9], help="Target scFlie version (default 9)")
     p_mig.add_argument("--overscan", type=float, default=60.0, help="Overscan distance in mm (default 60.0)")
     p_mig.set_defaults(func=_cmd_migrate)
+
+    p_sim = sub.add_parser("simulate", help="Simulate hardware beam firing (detect overscan burns & export HTML)")
+    p_sim.add_argument("input", help="Input .chf path")
+    p_sim.add_argument("--controller", default="sp1_v9", choices=["sp1_v9", "beta_v7"], help="Target controller firmware behavior (default sp1_v9)")
+    p_sim.add_argument("--scan-speed", type=float, default=400.0, help="Engrave scan speed in mm/s (default 400)")
+    p_sim.add_argument("--cut-speed", type=float, default=40.0, help="Cut speed in mm/s (default 40)")
+    p_sim.add_argument("--rapid-speed", type=float, default=500.0, help="Rapid speed in mm/s (default 500)")
+    p_sim.add_argument("--pierce-ms", type=float, default=200.0, help="Pierce delay per cut in ms (default 200)")
+    p_sim.add_argument("-o", "--output", help="Optional self-contained interactive .html simulator output path")
+    p_sim.add_argument("--open", action="store_true", help="Open generated HTML simulator in default browser")
+    p_sim.set_defaults(func=_cmd_simulate)
 
     return p
 

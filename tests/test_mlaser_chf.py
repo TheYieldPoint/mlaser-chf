@@ -30,7 +30,9 @@ from mlaser_chf import (
     dxf_to_chf,
     migrate_scan_version,
     parse_chf_text,
+    render_simulator_html,
     render_svg,
+    simulate_document,
     validate_document,
     write_chf_text,
 )
@@ -199,6 +201,40 @@ class TestMlaserChf(unittest.TestCase):
             assert isinstance(chf_doc.graphs[2], ContourGraph)
             self.assertEqual(chf_doc.graphs[1].contour_flag, 2)
             self.assertEqual(chf_doc.graphs[2].contour_flag, 1)
+
+    def test_simulator_catches_inverted_pwm_and_verifies_safe_v9(self) -> None:
+        poly = [[(15.0, 20.0), (45.0, 20.0), (45.0, 22.0), (15.0, 22.0)]]
+        scan_v9 = build_linear_fill_scan(poly, layer=6, line_spacing=0.10, overscan=60.0, version=9)
+        cut = build_circle_contour(30.0, 10.0, 4.0, layer=0, contour_flag=1)
+
+        # Valid v9 job on SP1 controller -> MUST be SAFE with zero overscan/turnaround burns
+        res_safe = simulate_document(ChfDocument(version=9, graphs=[scan_v9, cut]), controller="sp1_v9")
+        self.assertEqual(res_safe.diagnostics.verdict, "SAFE")
+        self.assertFalse(res_safe.diagnostics.polarity_inverted)
+        self.assertEqual(res_safe.diagnostics.turnaround_burn_count, 0)
+        self.assertLess(res_safe.diagnostics.danger_burn_mm, 0.1)
+        self.assertGreater(res_safe.diagnostics.beam_on_mm, 500.0)
+        self.assertEqual(res_safe.diagnostics.pierce_count, 1)
+
+        # Legacy v7 (2*M - 2, no lead-in) run on SP1 controller -> MUST catch DANGER inverted burn!
+        scan_v7 = build_linear_fill_scan(poly, layer=6, line_spacing=0.10, overscan=60.0, version=7)
+        res_bug = simulate_document(ChfDocument(version=7, graphs=[scan_v7, cut]), controller="sp1_v9")
+        self.assertEqual(res_bug.diagnostics.verdict, "DANGER")
+        self.assertTrue(res_bug.diagnostics.polarity_inverted)
+        self.assertGreater(res_bug.diagnostics.turnaround_burn_count, 5)
+        self.assertGreater(res_bug.diagnostics.danger_burn_mm, 100.0)
+
+        # Same v7 file run under beta_v7 controller -> SAFE!
+        res_beta = simulate_document(ChfDocument(version=7, graphs=[scan_v7, cut]), controller="beta_v7")
+        self.assertEqual(res_beta.diagnostics.verdict, "SAFE")
+        self.assertEqual(res_beta.diagnostics.turnaround_burn_count, 0)
+
+    def test_render_simulator_html_payload_injection(self) -> None:
+        raw = write_chf_text(ChfDocument(version=9, graphs=[build_circle_contour(20.0, 20.0, 5.0)]))
+        html_src = render_simulator_html(chf_text=raw, filename="test</script>.chf", controller="sp1_v9")
+        self.assertIn("window.__INITIAL_CHF__", html_src)
+        self.assertIn("test<\\/script>.chf", html_src)
+        self.assertIn("<canvas id=\"simCanvas\">", html_src)
 
 
 if __name__ == "__main__":

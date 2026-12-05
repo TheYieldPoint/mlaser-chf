@@ -3,9 +3,11 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](pyproject.toml)
 
-The open-source **specification, Python library, CLI tool, and AI Agent Skill** for **Gweike mLaser / NexCut `.chf` (`scFlie`)** laser cutting and engraving job files.
+The open-source **specification, interactive fiber laser simulator, Python library, CLI tool, and AI Agent Skill** for **Gweike mLaser / NexCut `.chf` (`scFlie`)** laser cutting and engraving job files.
 
-Reverse-engineered cleanly to document the `scFlie` v7-v9 file format, convert DXF artwork into ready-to-run `.chf` jobs (with pre-sliced Layer 6 linear fill engraving and inside-to-outside Layer 0 cuts), validate PWM scan-path modulation, and render SVG previews before you ever touch metal.
+**[Launch Interactive Web Simulator](https://theyieldpoint.github.io/mlaser-chf/)** - Drop any `.chf` file in your browser to watch animated laser head motion, verify PWM ON/OFF polarity, estimate cycle time, and catch inverted overscan burns before cutting metal.
+
+Reverse-engineered cleanly to document the `scFlie` v7-v9 file format, simulate hardware beam firing, convert DXF artwork into ready-to-run `.chf` jobs (with pre-sliced Layer 6 linear fill engraving and inside-to-outside Layer 0 cuts), validate PWM scan-path modulation, and render SVG previews before you ever touch metal.
 
 ---
 
@@ -45,6 +47,9 @@ Or copy [`skills/mlaser-chf`](skills/mlaser-chf) into your agent's skills folder
 ```bash
 # Inspect graphs, layers, bounds, and scan-path PWM mode in any .chf
 mlaser-chf inspect part.chf
+
+# Simulate hardware execution (verify SAFE vs DANGER overscan burns & export standalone HTML)
+mlaser-chf simulate part.chf --controller sp1_v9 -o part_sim.html --open
 
 # Strictly validate scan continuity, total length, 60 mm lead-in/out, and 2*M PWM polarity
 mlaser-chf validate part.chf

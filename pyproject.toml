@@ -34,3 +34,6 @@ Issues = "https://github.com/TheYieldPoint/mlaser-chf/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+mlaser_chf = ["web/*.html"]
