@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mlaser-chf"
+version = "0.1.0"
+description = "Open-source specification, parser, writer, validator, SVG previewer, and DXF-to-CHF converter for Gweike mLaser / NexCut .chf (scFlie) laser job files."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "The Yield Point" }]
+requires-python = ">=3.9"
+keywords = ["gweike", "mlaser", "nexcut", "laser-cutting", "fiber-laser", "chf", "scFlie", "dxf"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Manufacturing",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Electronic Design Automation (EDA)",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dxf = ["ezdxf>=1.1"]
+
+[project.scripts]
+mlaser-chf = "mlaser_chf.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/TheYieldPoint/mlaser-chf"
+Repository = "https://github.com/TheYieldPoint/mlaser-chf"
+Issues = "https://github.com/TheYieldPoint/mlaser-chf/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
